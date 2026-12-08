@@ -80,10 +80,6 @@ each repo is what lights up the "Live link" check and the Live site link.
 
 Roughly in order:
 
-- No search, and filtering is still one status dropdown. No filter by category
-  or by completeness either, now that both exist.
-- Two unrelated things are both called "archived": GitHub's flag and the
-  manual status option. Worth collapsing.
 - The 60-day attention threshold is a guess. It may want to vary by status, or
   be adjustable.
 - The eight completeness checks are weighted equally, which is probably wrong.

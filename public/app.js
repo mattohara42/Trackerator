@@ -6,6 +6,9 @@ const syncBtn = document.getElementById("syncBtn");
 const syncLabel = document.getElementById("syncLabel");
 const syncedAtEl = document.getElementById("syncedAt");
 const statusFilter = document.getElementById("statusFilter");
+const searchInput = document.getElementById("search");
+const categoryFilter = document.getElementById("categoryFilter");
+const missingFilter = document.getElementById("missingFilter");
 const showArchivedToggle = document.getElementById("showArchived");
 const archivedNote = document.getElementById("archivedNote");
 const sortSelect = document.getElementById("sortBy");
@@ -70,6 +73,18 @@ function ciBadge(status) {
 
 const STATUSES = ["active", "paused", "idea", "done", "archived"];
 
+// One meaning of "archived": a repo GitHub has archived reads as archived
+// whatever status was saved for it, so the chip, the filter and the SHOW
+// ARCHIVED toggle all agree. The saved status is left alone, so un-archiving
+// on GitHub brings the old one back.
+function statusOf(repo) {
+  return repo.github_archived ? "archived" : repo.status;
+}
+
+function isArchived(repo) {
+  return statusOf(repo) === "archived";
+}
+
 // Deliberately not reusing the words in STATUS_LED: that field is what you
 // *say* a repo is, this is what the commit history actually shows. Keeping the
 // vocabularies separate is what makes the disagreement between them readable.
@@ -101,8 +116,7 @@ function stalenessOf(repo) {
 // Either way it's the thing worth looking at. Repos GitHub has archived are
 // excluded — frozen is the expected state there, not a problem.
 function needsAttention(repo) {
-  if (repo.github_archived) return false;
-  if (repo.status !== "active") return false;
+  if (statusOf(repo) !== "active") return false;
   const days = daysSinceActivity(repo);
   return days !== null && days > 60;
 }
@@ -224,7 +238,7 @@ const PICK_REASONS = [
 
 function pickOf(inScope) {
   const ranked = inScope
-    .filter((r) => r.status === "active" && !r.github_archived)
+    .filter((r) => statusOf(r) === "active")
     .map((repo) => {
       const reason = PICK_REASONS.find((c) => c.test(repo));
       return reason ? { repo, weight: reason.weight, why: reason.why(repo) } : null;
@@ -277,7 +291,7 @@ function renderCard(repo) {
   // Escaped, not trusted: `status` is whatever the API stored, and this string
   // goes into innerHTML below.
   const noteSummary = escapeHtml(
-    `${repo.status.toUpperCase()}${filledNotes ? ` · ${filledNotes}/3 filled` : ""}`
+    `${statusOf(repo).toUpperCase()}${filledNotes ? ` · ${filledNotes}/3 filled` : ""}`
   );
 
   const el = document.createElement("article");
@@ -295,7 +309,7 @@ function renderCard(repo) {
       <span class="row-name">${escapeHtml(repo.name)}</span>
       <span class="row-age"><span class="led ${stale.led}"></span>${shortAge(repo.last_commit_date || repo.pushed_at)}</span>
       <span class="row-info">
-        <span class="row-status">${escapeHtml(repo.status.toUpperCase())}</span>
+        <span class="row-status">${escapeHtml(statusOf(repo).toUpperCase())}</span>
         <span>${workHintOf(work)}</span>
         <span>${completeness.passed}/${completeness.total}</span>
       </span>
@@ -319,13 +333,15 @@ function renderCard(repo) {
       ${repo.last_commit_message ? `"${escapeHtml(repo.last_commit_message)}" — ` : ""}${relativeTime(repo.last_commit_date)}
     </div>
 
-    <div class="status-strip" role="radiogroup" aria-label="Status for ${escapeHtml(repo.name)}">
+    <div class="status-strip" role="radiogroup" aria-label="Status for ${escapeHtml(repo.name)}"${
+      repo.github_archived ? ' title="Archived on GitHub. Unarchive it there to change this."' : ""
+    }>
       ${STATUSES.map(
         (s) => `
         <label class="status-chip" data-status="${s}">
           <input type="radio" name="status-${repo.id}" data-field="status" value="${s}" ${
-            repo.status === s ? "checked" : ""
-          } />
+            statusOf(repo) === s ? "checked" : ""
+          }${repo.github_archived ? " disabled" : ""} />
           <span class="chip-face"><span class="led"></span>${s.toUpperCase()}</span>
         </label>`
       ).join("")}
@@ -438,7 +454,7 @@ function renderCard(repo) {
 // visibly clear its red flag, but the card shouldn't resort itself out from
 // under the click that did it.
 function refreshDerived(el, repo) {
-  const status = el.querySelector('[data-field="status"]:checked')?.value || repo.status;
+  const status = el.querySelector('[data-field="status"]:checked')?.value || statusOf(repo);
   const filled = ["progress_note", "goals", "next_steps"].filter((f) =>
     (el.querySelector(`[data-field="${f}"]`)?.value || "").trim()
   ).length;
@@ -577,10 +593,13 @@ function sortRepos(list, key) {
   return [...list].sort(SORTERS[key] || SORTERS.attention);
 }
 
-// GitHub-archived repos are frozen by definition, so they're noise in a view
-// meant to surface what needs attention. Kept in the DB, just hidden here.
+// Archived repos, on GitHub or by status, are finished with by definition, so
+// they're noise in a view meant to surface what needs attention. Kept in the
+// DB, just hidden here. Choosing ARCHIVED in the status filter shows them,
+// since that is asking for exactly those.
 function reposInScope() {
-  return showArchivedToggle.checked ? repos : repos.filter((r) => !r.github_archived);
+  if (showArchivedToggle.checked || statusFilter.value === "archived") return repos;
+  return repos.filter((r) => !isArchived(r));
 }
 
 function renderOverview(inScope) {
@@ -607,20 +626,41 @@ function renderOverview(inScope) {
   `;
 }
 
+// Every view filter at once. An empty control means "don't filter on this".
+// Search matches the name, description and topics, since those are what you
+// would remember a repo by.
+function matchesFilters(repo) {
+  const status = statusFilter.value;
+  if (status && statusOf(repo) !== status) return false;
+
+  const category = categoryFilter.value;
+  if (category === "none" && categoryOf(repo)) return false;
+  if (category && category !== "none" && categoryOf(repo) !== CATEGORY_TOPICS[category]) return false;
+
+  const missing = missingFilter.value;
+  if (missing && COMPLETENESS_CHECKS.find((c) => c.key === missing)?.test(repo)) return false;
+
+  const query = searchInput.value.trim().toLowerCase();
+  if (query) {
+    const haystack = [repo.name, repo.description, ...topicsOf(repo)].join(" ").toLowerCase();
+    if (!haystack.includes(query)) return false;
+  }
+  return true;
+}
+
 function render() {
-  const filter = statusFilter.value;
   const inScope = reposInScope();
   const hiddenArchived = repos.length - inScope.length;
 
-  const visible = sortRepos(
-    filter ? inScope.filter((r) => r.status === filter) : inScope,
-    sortSelect.value
-  );
+  const visible = sortRepos(inScope.filter(matchesFilters), sortSelect.value);
 
   grid.innerHTML = "";
   emptyState.hidden = repos.length > 0;
 
   visible.forEach((repo) => grid.appendChild(renderCard(repo)));
+  if (repos.length > 0 && visible.length === 0) {
+    grid.innerHTML = '<p class="no-match">NO MATCH. Nothing fits these filters.</p>';
+  }
 
   renderOverview(inScope);
   renderPick(inScope);
@@ -771,6 +811,17 @@ function reportSync(message) {
 
 syncBtn.addEventListener("click", runSync);
 statusFilter.addEventListener("change", render);
+categoryFilter.addEventListener("change", render);
+missingFilter.addEventListener("change", render);
+searchInput.addEventListener("input", render);
+
+for (const [topic, label] of Object.entries(CATEGORY_TOPICS)) {
+  categoryFilter.add(new Option(label, topic));
+}
+categoryFilter.add(new Option("UNTAGGED", "none"));
+for (const check of COMPLETENESS_CHECKS) {
+  missingFilter.add(new Option(check.label, check.key));
+}
 
 showArchivedToggle.addEventListener("change", () => {
   try {

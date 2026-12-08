@@ -193,6 +193,15 @@ notes on a routine sync would be the worst bug this app could have.
   one click, no expanding — since burying it in a collapsed dropdown was why
   every repo sat at the `active` default. Notes autosave inline (600ms
   debounce).
+- **Search and filters** — search matches name, description and topics, and
+  filters cover status, category and a single missing setup check (MISSING:
+  LICENSE lists the repos with no licence). Both option lists are built from
+  `CATEGORY_TOPICS` and `COMPLETENESS_CHECKS`, not written into the HTML.
+- **One meaning of "archived"** — `statusOf()` in `app.js` reports a
+  GitHub-archived repo as `archived` whatever status was saved, and locks its
+  chips. The saved status is never overwritten, so unarchiving on GitHub
+  brings it back. SHOW ARCHIVED hides both kinds. Use `statusOf(repo)`, not
+  `repo.status`, anywhere the UI asks what state a repo is in.
 - **Phone layout** (700px and under). Each card collapses to a two-line row
   (attention flag, name, commit age, status, open work, setup score), so a
   phone shows about a dozen repos per screen. Tapping a row sets `#repo/<id>`
