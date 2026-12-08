@@ -6,6 +6,9 @@ const syncBtn = document.getElementById("syncBtn");
 const syncLabel = document.getElementById("syncLabel");
 const syncedAtEl = document.getElementById("syncedAt");
 const statusFilter = document.getElementById("statusFilter");
+const searchInput = document.getElementById("search");
+const categoryFilter = document.getElementById("categoryFilter");
+const missingFilter = document.getElementById("missingFilter");
 const showArchivedToggle = document.getElementById("showArchived");
 const archivedNote = document.getElementById("archivedNote");
 const sortSelect = document.getElementById("sortBy");
@@ -607,20 +610,41 @@ function renderOverview(inScope) {
   `;
 }
 
+// Every view filter at once. An empty control means "don't filter on this".
+// Search matches the name, description and topics, since those are what you
+// would remember a repo by.
+function matchesFilters(repo) {
+  const status = statusFilter.value;
+  if (status && repo.status !== status) return false;
+
+  const category = categoryFilter.value;
+  if (category === "none" && categoryOf(repo)) return false;
+  if (category && category !== "none" && categoryOf(repo) !== CATEGORY_TOPICS[category]) return false;
+
+  const missing = missingFilter.value;
+  if (missing && COMPLETENESS_CHECKS.find((c) => c.key === missing)?.test(repo)) return false;
+
+  const query = searchInput.value.trim().toLowerCase();
+  if (query) {
+    const haystack = [repo.name, repo.description, ...topicsOf(repo)].join(" ").toLowerCase();
+    if (!haystack.includes(query)) return false;
+  }
+  return true;
+}
+
 function render() {
-  const filter = statusFilter.value;
   const inScope = reposInScope();
   const hiddenArchived = repos.length - inScope.length;
 
-  const visible = sortRepos(
-    filter ? inScope.filter((r) => r.status === filter) : inScope,
-    sortSelect.value
-  );
+  const visible = sortRepos(inScope.filter(matchesFilters), sortSelect.value);
 
   grid.innerHTML = "";
   emptyState.hidden = repos.length > 0;
 
   visible.forEach((repo) => grid.appendChild(renderCard(repo)));
+  if (repos.length > 0 && visible.length === 0) {
+    grid.innerHTML = '<p class="no-match">NO MATCH. Nothing fits these filters.</p>';
+  }
 
   renderOverview(inScope);
   renderPick(inScope);
@@ -771,6 +795,17 @@ function reportSync(message) {
 
 syncBtn.addEventListener("click", runSync);
 statusFilter.addEventListener("change", render);
+categoryFilter.addEventListener("change", render);
+missingFilter.addEventListener("change", render);
+searchInput.addEventListener("input", render);
+
+for (const [topic, label] of Object.entries(CATEGORY_TOPICS)) {
+  categoryFilter.add(new Option(label, topic));
+}
+categoryFilter.add(new Option("UNTAGGED", "none"));
+for (const check of COMPLETENESS_CHECKS) {
+  missingFilter.add(new Option(check.label, check.key));
+}
 
 showArchivedToggle.addEventListener("change", () => {
   try {

@@ -149,8 +149,25 @@ body {
 .topbar-controls {
   display: flex;
   align-items: center;
+  justify-content: flex-end;
   gap: 0.6rem;
   flex-wrap: wrap;
+  /* Takes the room beside the logo and wraps inside it, rather than the
+     whole block dropping under the logo as soon as one row runs long. */
+  flex: 1 1 0;
+}
+
+/* Zero-height, full-width: forces the controls after it onto a new row. */
+.row-break {
+  flex-basis: 100%;
+  height: 0;
+}
+
+/* A label and its select, kept together so a phone wraps them as a pair. */
+.control {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6rem;
 }
 
 .filter-label {
@@ -355,7 +372,32 @@ select {
   letter-spacing: 0.05em;
 }
 
+.search {
+  font: inherit;
+  font-size: 0.78rem;
+  letter-spacing: 0.05em;
+  color: var(--text);
+  background: var(--panel);
+  border: 2px solid var(--metal);
+  border-radius: 3px;
+  padding: 0.4rem 0.6rem;
+  width: 8rem;
+}
+
+.search::placeholder {
+  color: var(--muted);
+}
+
+.no-match {
+  grid-column: 1 / -1;
+  color: var(--muted);
+  letter-spacing: 0.1em;
+  text-align: center;
+  padding: 2rem 1rem;
+}
+
 select:focus,
+.search:focus,
 textarea:focus {
   outline: none;
   border-color: var(--accent);
@@ -981,6 +1023,14 @@ textarea:focus {
     order: 10;
     flex-basis: 100%;
     padding-top: 0.3rem;
+  }
+
+  .row-break {
+    display: none;
+  }
+
+  .topbar.controls-open .search {
+    flex-basis: 100%;
   }
 
   .topbar.controls-open .synced-at {

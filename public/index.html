@@ -35,23 +35,47 @@
       <button id="controlsToggle" class="btn-panel controls-toggle" type="button"
         aria-expanded="false" aria-controls="viewControls">VIEW</button>
       <div id="viewControls" class="view-controls">
-        <label class="filter-label" for="statusFilter">FILTER</label>
-        <select id="statusFilter">
-          <option value="">ALL</option>
-          <option value="active">ACTIVE</option>
-          <option value="paused">PAUSED</option>
-          <option value="idea">IDEA</option>
-          <option value="done">DONE</option>
-          <option value="archived">ARCHIVED</option>
-        </select>
-        <label class="filter-label" for="sortBy">SORT</label>
-        <select id="sortBy">
-          <option value="attention">NEEDS ATTENTION</option>
-          <option value="stale">LONGEST NEGLECTED</option>
-          <option value="recent">MOST RECENT</option>
-          <option value="incomplete">LEAST COMPLETE</option>
-          <option value="name">NAME</option>
-        </select>
+        <input type="search" id="search" class="search" placeholder="SEARCH"
+          aria-label="Search by name, description or topic" autocomplete="off" />
+        <span class="control">
+          <label class="filter-label" for="statusFilter">STATUS</label>
+          <select id="statusFilter">
+            <option value="">ALL</option>
+            <option value="active">ACTIVE</option>
+            <option value="paused">PAUSED</option>
+            <option value="idea">IDEA</option>
+            <option value="done">DONE</option>
+            <option value="archived">ARCHIVED</option>
+          </select>
+        </span>
+        <!-- Options for these two are filled in by app.js from
+             CATEGORY_TOPICS and COMPLETENESS_CHECKS, so the lists can't
+             drift from what the cards show. -->
+        <span class="control">
+          <label class="filter-label" for="categoryFilter">CATEGORY</label>
+          <select id="categoryFilter">
+            <option value="">ALL</option>
+          </select>
+        </span>
+        <span class="control">
+          <label class="filter-label" for="missingFilter">MISSING</label>
+          <select id="missingFilter">
+            <option value="">ANY</option>
+          </select>
+        </span>
+        <!-- Desktop: ends the filter row, so the topbar holds two short rows
+             beside the logo instead of one that wraps under it. -->
+        <span class="row-break" aria-hidden="true"></span>
+        <span class="control">
+          <label class="filter-label" for="sortBy">SORT</label>
+          <select id="sortBy">
+            <option value="attention">NEEDS ATTENTION</option>
+            <option value="stale">LONGEST NEGLECTED</option>
+            <option value="recent">MOST RECENT</option>
+            <option value="incomplete">LEAST COMPLETE</option>
+            <option value="name">NAME</option>
+          </select>
+        </span>
         <label class="toggle" for="showArchived">
           <input type="checkbox" id="showArchived" />
           SHOW ARCHIVED
