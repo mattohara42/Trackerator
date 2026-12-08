@@ -736,6 +736,20 @@ textarea:focus {
   box-shadow: 0 0 6px var(--chip-led);
 }
 
+/* Archived on GitHub: the strip is locked on ARCHIVED. */
+.status-chip input:disabled + .chip-face {
+  cursor: not-allowed;
+}
+
+.status-chip input:disabled:not(:checked) + .chip-face {
+  opacity: 0.4;
+}
+
+.status-chip:hover input:disabled:not(:checked) + .chip-face {
+  color: var(--muted);
+  border-color: var(--metal);
+}
+
 .status-chip input:focus-visible + .chip-face {
   outline: 2px solid var(--accent);
   outline-offset: 1px;
